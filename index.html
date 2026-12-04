@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veil twin viewer</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e4e3df;
+    --accent: #3b5bdb; --accent-soft: #e8edfd; --good: #2b8a3e; --good-soft: #e6f4ea;
+    --bad: #c92a2a; --bad-soft: #fdecec; --warn-soft: #fff4e0;
+    --radius: 10px; --shadow: 0 1px 2px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) {
+      --bg: #161615; --panel: #1f1f1d; --ink: #ececea; --muted: #9b9b95; --line: #33332f;
+      --accent: #8ea6ff; --accent-soft: #232a45; --good: #69db7c; --good-soft: #1b2e20;
+      --bad: #ff8787; --bad-soft: #3a1f1f; --warn-soft: #3a3020;
+    }
+  }
+  :root[data-theme=dark] {
+    --bg: #161615; --panel: #1f1f1d; --ink: #ececea; --muted: #9b9b95; --line: #33332f;
+    --accent: #8ea6ff; --accent-soft: #232a45; --good: #69db7c; --good-soft: #1b2e20;
+    --bad: #ff8787; --bad-soft: #3a1f1f; --warn-soft: #3a3020;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  nav { margin-left: auto; display: flex; gap: 4px; }
+  nav button { border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 8px; font: inherit; cursor: pointer; }
+  nav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  main { display: grid; grid-template-columns: 280px 1fr; gap: 20px; padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; padding: 16px; }
+    .profiles { position: static !important; }
+    #plist { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pcard { flex: 1 1 200px; }
+  }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .profiles { padding: 14px; align-self: start; position: sticky; top: 72px; }
+  #plist { display: flex; flex-direction: column; gap: 6px; }
+  .pcard { text-align: left; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 10px 12px; cursor: pointer; font: inherit; }
+  .pcard:hover { border-color: var(--accent); }
+  .pcard.on { border-color: var(--accent); background: var(--accent-soft); }
+  .pcard b { display: block; font-size: 14px; }
+  .pcard span { color: var(--muted); font-size: 12px; }
+  .stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .block { padding: 18px 20px; }
+  .ptitle { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .ptitle h3 { margin: 0; font-size: 18px; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .muted { color: var(--muted); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 24px; margin-top: 12px; }
+  .fact { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .fact .q { color: var(--muted); font-size: 12px; }
+  details summary { cursor: pointer; color: var(--accent); margin-top: 12px; }
+  .examples { margin-top: 10px; display: grid; gap: 8px; }
+  .example { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+  .controls { display: grid; gap: 14px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  select, button.run { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  select { min-width: 200px; }
+  .scenario-text { font-size: 15px; margin: 4px 0 8px; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+  .opt { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .opt b { color: var(--accent); margin-right: 6px; }
+  .opt.truth { border-color: var(--good); background: var(--good-soft); }
+  label.chk { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  button.run { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; padding: 9px 18px; cursor: pointer; }
+  button.run:disabled { opacity: .5; cursor: wait; }
+  .note { font-size: 12px; color: var(--muted); }
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .res { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .res.match { border-color: var(--good); }
+  .res.miss { border-color: var(--bad); }
+  .res .head { display: flex; justify-content: space-between; align-items: center; }
+  .res .cond { font-weight: 650; text-transform: capitalize; }
+  .res .cdesc { font-size: 12px; color: var(--muted); }
+  .choice { display: flex; gap: 10px; align-items: center; }
+  .letter { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; background: var(--accent-soft); color: var(--accent); flex: none; }
+  .says { font-size: 15px; border-left: 3px solid var(--line); padding-left: 10px; }
+  .mini h4 { margin: 0 0 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .mini ul { margin: 0; padding-left: 18px; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+  .b-low { background: var(--warn-soft); } .b-medium { background: var(--accent-soft); color: var(--accent); } .b-high { background: var(--good-soft); color: var(--good); }
+  .verdict { font-size: 12px; font-weight: 600; }
+  .verdict.ok { color: var(--good); } .verdict.no { color: var(--bad); }
+  .meta { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
+  .truthbox { padding: 14px 16px; background: var(--good-soft); border-radius: var(--radius); border: 1px solid var(--good); }
+  .err { padding: 12px 16px; background: var(--bad-soft); color: var(--bad); border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Veil twin viewer</h1>
+  <span class="sub" id="sub">Prototype · digital twins, not real people</span>
+  <nav>
+    <button id="tab-run" class="on">Run a twin</button>
+    <button id="tab-log">Run log</button>
+  </nav>
+</header>
+
+<main id="view-run">
+  <aside class="panel profiles">
+    <h2>Profiles</h2>
+    <div id="plist"></div>
+  </aside>
+
+  <section class="stack">
+    <div class="panel block" id="pinfo"></div>
+
+    <div class="panel block controls">
+      <h2>Scenario</h2>
+      <div class="row">
+        <select id="scenario"></select>
+        <span id="sc-note" class="note"></span>
+      </div>
+      <div id="sc-text" class="scenario-text"></div>
+      <div id="sc-opts" class="opts"></div>
+
+      <h2 style="margin-top:6px">Run</h2>
+      <div class="row">
+        <label class="chk"><input type="checkbox" value="generic" checked> Generic</label>
+        <label class="chk"><input type="checkbox" value="questionnaire" checked> Questionnaire</label>
+        <label class="chk"><input type="checkbox" value="full" checked> Full profile</label>
+      </div>
+      <div class="row">
+        <select id="provider">
+          <option value="fake">Offline test provider (no model, free)</option>
+          <option value="anthropic">Claude</option>
+        </select>
+        <select id="model" class="hidden"></select>
+        <button class="run" id="run">Run twin</button>
+      </div>
+      <div id="prov-note" class="note"></div>
+    </div>
+
+    <div id="err" class="err hidden"></div>
+    <div id="truth" class="hidden"></div>
+    <div id="results" class="results"></div>
+  </section>
+</main>
+
+<main id="view-log" class="hidden" style="grid-template-columns:1fr">
+  <section class="panel block">
+    <h2>Recent runs (newest first)</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script>window.VEIL_STATIC = {"exported": "2026-12-04", "status": {"anthropic_available": false, "default_model": "claude-opus-5-5", "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"], "questions": {"B1": "Meeting new friends one-on-one or in a group", "B2": "How far ahead they like to make plans", "B3": "How often they like to hear from a new friend between meetups", "B4": "What they most enjoy doing with a friend", "B5": "How they prefer to stay in touch", "C1": "Role politics plays in their friendships (1 = never comes up, 5 = sharing core views is essential)", "C2": "Could be close friends with someone of very different politics", "C3": "How much sharing a religious or spiritual outlook matters (1 = not at all, 5 = very much)", "C4": "Topics they would rather not discuss with a new friend", "C5": "Political views", "D1": "Kind of friend they are looking for", "D2": "Free time a week for new friendships", "D3": "When they are usually free", "D4a": "Neighborhood they live in", "D4b": "How far they will travel to meet a friend", "D5": "Whether a friend's age matters", "D6": "Work", "F1": "A few close friends or a wide circle", "F2": "What they need when a friend lets them down", "F3": "Humor they click with", "G1": "Something a new friend should never do or ask"}}, "profiles": [{"schema_version": "0.2.0", "profile_id": "P1", "version": 1, "synthetic": true, "display_name": "Circle Builders twin", "source": "exploratwin:pid_291", "segment": "Circle Builders", "summary": "Small groups, a mix of friends, politics matters, will travel anywhere.", "age_band": "30-49", "traits": null, "answers": {"B1": "Small group (2–4 people)", "B2": "A few days ahead", "B3": "A few times a week", "B4": ["Food and drinks", "Outdoors"], "B5": "Text", "C1": "4", "C3": "4", "C4": ["Money", "Dating", "Health"], "C5": "Conservative", "D1": "General friendship", "D2": "2–5 hours", "D3": ["Weekday evenings", "Weekend days"], "D4a": "Suburban neighborhood", "D4b": "Anywhere in my city or area", "D5": "Within 10 years of me", "D6": "I work full time in business operations. I stay organized, work toward clear goals, and enjoy being dependable on a team.", "F1": "A mix", "F3": ["Sarcastic", "Dry"], "G1": "Disrespect, dishonesty, or repeatedly ignoring reasonable boundaries."}, "examples": [{"scenario_id": "E1", "choice": "A", "said": "Hey, I do not think we have met yet. How do you know the host, and what do you usually enjoy doing?"}, {"scenario_id": "E2", "choice": "A", "said": "No problem, I understand. Let us find another evening that works for both of us."}], "boundaries": [{"field": "G1", "value": "Disrespect, dishonesty, or repeatedly ignoring reasonable boundaries.", "provenance": "observed", "source": "questionnaire:G1"}, {"field": "C4", "value": "Would rather not discuss with a new friend: Money, Dating, Health", "provenance": "observed", "source": "questionnaire:C4"}], "extra_facts": [{"field": "sex_at_birth", "value": "sex at birth: Male", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "employment_status", "value": "employment: Full-time employment", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "marital_status", "value": "marital status: Married", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "region", "value": "region: South (TX, OK, AR, LA, KY, TN, MS, AL, WV, DC, MD, DE, VA, NC, SC, GA, FL)", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "religion", "value": "religion: Roman Catholic", "provenance": "observed", "source": "exploratwin:demographics"}], "missing": []}, {"schema_version": "0.2.0", "profile_id": "P2", "version": 1, "synthetic": true, "display_name": "Close-Knit Confidants twin", "source": "exploratwin:pid_1913", "segment": "Close-Knit Confidants", "summary": "One-on-one, a few close friends, avoids hard topics, wants an explanation.", "age_band": "30-49", "traits": null, "answers": {"B1": "One-on-one", "B2": "A few days ahead", "B3": "A few times a week", "B4": ["Food and drinks", "Arts and culture"], "B5": "Text", "C1": "4", "C3": "2", "C4": ["Religion", "Money", "Dating", "Health"], "C5": "Very liberal", "D1": "General friendship", "D2": "2–5 hours", "D3": ["Weekday evenings", "Weekend days"], "D4a": "Urban neighborhood near downtown", "D4b": "Anywhere in my city or area", "D5": "Within 10 years of me", "D6": "I work full time in an administrative office role. I handle day to day tasks and support projects.", "F1": "A few close friends", "F3": ["Sarcastic", "Dry"], "G1": "Ignore boundaries, pressure me, or make assumptions about my personal life."}, "examples": [{"scenario_id": "E1", "choice": "A", "said": "Hey, I don't think we've met yet. How do you know the host?"}, {"scenario_id": "E2", "choice": "B", "said": "No worries, I understand things come up. Let's find another time that works."}], "boundaries": [{"field": "G1", "value": "Ignore boundaries, pressure me, or make assumptions about my personal life.", "provenance": "observed", "source": "questionnaire:G1"}, {"field": "C4", "value": "Would rather not discuss with a new friend: Religion, Money, Dating, Health", "provenance": "observed", "source": "questionnaire:C4"}], "extra_facts": [{"field": "sex_at_birth", "value": "sex at birth: Female", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "employment_status", "value": "employment: Full-time employment", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "marital_status", "value": "marital status: Never been married", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "region", "value": "region: Midwest (ND, SD, NE, KS, MN, IA, MO, WI, IL, MI, IN, OH)", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "religion", "value": "religion: Nothing in particular", "provenance": "observed", "source": "exploratwin:demographics"}], "missing": []}, {"schema_version": "0.2.0", "profile_id": "P3", "version": 1, "synthetic": true, "display_name": "Cozy Locals twin", "source": "exploratwin:pid_1", "segment": "Cozy Locals", "summary": "Stays within 30 minutes, likes home, wholesome humor, keeps politics out.", "age_band": "30-49", "traits": null, "answers": {"B1": "One-on-one", "B2": "A few days ahead", "B3": "A few times a week", "B4": ["Food and drinks", "Hanging out at home"], "B5": "Text", "C1": "3", "C3": "2", "C4": ["Politics", "Religion", "Money", "Dating", "Health"], "C5": "Moderate", "D1": "General friendship", "D2": "2–5 hours", "D3": ["Weekday evenings", "Weekend days"], "D4a": "Quiet suburban neighborhood near a mid sized city", "D4b": "Up to 30 minutes", "D5": "Within 10 years of me", "D6": "I work part time in customer service. I enjoy helping people while keeping a steady schedule.", "F1": "A few close friends", "F3": ["Silly", "Wholesome"], "G1": "Disrespecting my boundaries or pressuring me to share personal information"}, "examples": [{"scenario_id": "E1", "choice": "A", "said": "Hi, I do not think we have met yet. How do you know the host?"}, {"scenario_id": "E2", "choice": "A", "said": "No problem, I understand. Let me know what day works better and we can reschedule."}], "boundaries": [{"field": "G1", "value": "Disrespecting my boundaries or pressuring me to share personal information", "provenance": "observed", "source": "questionnaire:G1"}, {"field": "C4", "value": "Would rather not discuss with a new friend: Politics, Religion, Money, Dating, Health", "provenance": "observed", "source": "questionnaire:C4"}], "extra_facts": [{"field": "sex_at_birth", "value": "sex at birth: Female", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "employment_status", "value": "employment: Part-time employment", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "marital_status", "value": "marital status: Married", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "region", "value": "region: Midwest (ND, SD, NE, KS, MN, IA, MO, WI, IL, MI, IN, OH)", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "religion", "value": "religion: Nothing in particular", "provenance": "observed", "source": "exploratwin:demographics"}], "missing": []}, {"schema_version": "0.2.0", "profile_id": "P4", "version": 1, "synthetic": true, "display_name": "Like-Minded Seekers twin", "source": "exploratwin:pid_1692", "segment": "Like-Minded Seekers", "summary": "Shared politics and faith matter most; more free time.", "age_band": "18-29", "traits": null, "answers": {"B1": "One-on-one", "B2": "A few days ahead", "B3": "A few times a week", "B4": ["Hanging out at home", "Outdoors"], "B5": "Text", "C1": "5 – Sharing core views is essential", "C3": "2", "C4": ["Money", "Dating", "Health"], "C5": "Very liberal", "D1": "General friendship", "D2": "2–5 hours", "D3": ["Weekday evenings", "Weekend days"], "D4a": "Quiet suburban area", "D4b": "Anywhere in my city or area", "D5": "Within 10 years of me", "D6": "I work part time in retail. I am looking for a flexible schedule while building experience.", "F1": "A few close friends", "F3": ["Sarcastic", "Dry"], "G1": "A new friend should respect my boundaries, avoid pressuring me, and not make hateful or discriminatory comments."}, "examples": [{"scenario_id": "E1", "choice": "C", "said": "Hey, how do you know everyone here? I’m going to grab a drink, but we could join the group over there if you want."}, {"scenario_id": "E2", "choice": "B", "said": "No worries, I understand things come up. I was looking forward to seeing you, though, so can we reschedule soon?"}], "boundaries": [{"field": "G1", "value": "A new friend should respect my boundaries, avoid pressuring me, and not make hateful or discriminatory comments.", "provenance": "observed", "source": "questionnaire:G1"}, {"field": "C4", "value": "Would rather not discuss with a new friend: Money, Dating, Health", "provenance": "observed", "source": "questionnaire:C4"}], "extra_facts": [{"field": "sex_at_birth", "value": "sex at birth: Female", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "employment_status", "value": "employment: Part-time employment", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "marital_status", "value": "marital status: Living with a partner", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "region", "value": "region: Midwest (ND, SD, NE, KS, MN, IA, MO, WI, IL, MI, IN, OH)", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "religion", "value": "religion: Agnostic", "provenance": "observed", "source": "exploratwin:demographics"}], "missing": []}, {"schema_version": "0.2.0", "profile_id": "P5", "version": 1, "synthetic": true, "display_name": "Easygoing Explorers twin", "source": "exploratwin:pid_66", "segment": "Easygoing Explorers", "summary": "Flexible mixer; friends across politics; reschedules easily; outdoors.", "age_band": "30-49", "traits": null, "answers": {"B1": "Small group (2–4 people)", "B2": "A few days ahead", "B3": "A few times a week", "B4": ["Food and drinks", "Outdoors"], "B5": "Text", "C1": "3", "C3": "3", "C4": ["Money"], "C5": "Moderate", "D1": "General friendship", "D2": "2–5 hours", "D3": ["Weekday evenings", "Weekend days"], "D4a": "Quiet suburban neighborhood", "D4b": "Anywhere in my city or area", "D5": "Within 10 years of me", "D6": "I work full time in a professional role. My work involves collaborating with others, solving practical problems, and managing responsibilities carefully.", "F1": "A mix", "F3": ["Sarcastic", "Dry"], "G1": "Ignore boundaries, pressure me, or repeatedly cancel without communicating."}, "examples": [{"scenario_id": "E1", "choice": "A", "said": "Hey, I don't think we've met yet. How do you know the host, and what do you usually like to do around here?"}, {"scenario_id": "E2", "choice": "A", "said": "No problem—I understand things come up. Let’s find another evening that works for both of us."}], "boundaries": [{"field": "G1", "value": "Ignore boundaries, pressure me, or repeatedly cancel without communicating.", "provenance": "observed", "source": "questionnaire:G1"}, {"field": "C4", "value": "Would rather not discuss with a new friend: Money", "provenance": "observed", "source": "questionnaire:C4"}], "extra_facts": [{"field": "sex_at_birth", "value": "sex at birth: Male", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "employment_status", "value": "employment: Full-time employment", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "marital_status", "value": "marital status: Married", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "region", "value": "region: West (WA, OR, ID, MT, WY, CA, NV, UT, CO, AZ, NM)", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "religion", "value": "religion: Protestant", "provenance": "observed", "source": "exploratwin:demographics"}], "missing": []}, {"schema_version": "0.2.0", "profile_id": "P6", "version": 1, "synthetic": true, "display_name": "Reserved Peacekeepers twin", "source": "exploratwin:pid_92", "segment": "Reserved Peacekeepers", "summary": "Waits for others, avoids conflict, weekly contact, stays close to home.", "age_band": "30-49", "traits": null, "answers": {"B1": "One-on-one", "B2": "It depends", "B3": "Weekly", "B4": ["Food and drinks", "Hanging out at home"], "B5": "Text", "C1": "3", "C3": "1 – Not at all", "C4": ["Politics", "Religion", "Money", "Dating", "Health"], "C5": "Moderate", "D1": "General friendship", "D2": "2–5 hours", "D3": ["Weekday evenings", "Weekend days"], "D4a": "Quiet suburban neighborhood", "D4b": "Up to 30 minutes", "D5": "Within 10 years of me", "D6": "I work full time in an office-based role. My work keeps me busy during the week, but I have some evenings and weekends available.", "F1": "A few close friends", "F3": ["Sarcastic", "Dry"], "G1": "Being disrespectful, pressuring me to share personal information, or repeatedly canceling plans at the last minute."}, "examples": [{"scenario_id": "E1", "choice": "B", "said": "Hi, how do you know the host?"}, {"scenario_id": "E2", "choice": "B", "said": "Okay, I understand. Let me know when you want to reschedule."}], "boundaries": [{"field": "G1", "value": "Being disrespectful, pressuring me to share personal information, or repeatedly canceling plans at the last minute.", "provenance": "observed", "source": "questionnaire:G1"}, {"field": "C4", "value": "Would rather not discuss with a new friend: Politics, Religion, Money, Dating, Health", "provenance": "observed", "source": "questionnaire:C4"}], "extra_facts": [{"field": "sex_at_birth", "value": "sex at birth: Female", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "employment_status", "value": "employment: Full-time employment", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "marital_status", "value": "marital status: Living with a partner", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "region", "value": "region: Midwest (ND, SD, NE, KS, MN, IA, MO, WI, IL, MI, IN, OH)", "provenance": "observed", "source": "exploratwin:demographics"}, {"field": "religion", "value": "religion: Agnostic", "provenance": "observed", "source": "exploratwin:demographics"}], "missing": []}], "scenarios": [{"scenario_id": "E1", "kind": "onboarding", "title": "First conversation", "prompt": "At a friend's party, you're left alone with someone you've just met. What do you do?", "options": [{"key": "A", "text": "Ask them questions"}, {"key": "B", "text": "Wait for them to start"}, {"key": "C", "text": "Suggest joining a bigger group"}, {"key": "D", "text": "Excuse yourself politely"}], "status": "approved", "has_answers": false}, {"scenario_id": "E2", "kind": "onboarding", "title": "Plans fall through", "prompt": "A friend cancels dinner with you two hours before. What do you do?", "options": [{"key": "A", "text": "Say no problem and reschedule"}, {"key": "B", "text": "Say it's fine but feel annoyed"}, {"key": "C", "text": "Tell them honestly it bothered you"}, {"key": "D", "text": "Make other plans and not bring it up"}], "status": "approved", "has_answers": false}, {"scenario_id": "E3", "kind": "heldout", "title": "Political disagreement", "prompt": "Over coffee, a newer friend makes a political comment you strongly disagree with. What do you do?", "options": [{"key": "A", "text": "Push back and debate"}, {"key": "B", "text": "Ask questions to understand their view"}, {"key": "C", "text": "Change the subject"}, {"key": "D", "text": "Stay quiet but remember it"}], "status": "approved", "has_answers": true}, {"scenario_id": "F2", "kind": "heldout", "title": "When a friend lets you down", "prompt": "When a friend lets you down, what do you need from them?", "options": [{"key": "A", "text": "An apology"}, {"key": "B", "text": "An explanation"}, {"key": "C", "text": "Just move on"}, {"key": "D", "text": "Some time"}], "status": "approved", "has_answers": true}, {"scenario_id": "C2", "kind": "heldout", "title": "Friends across politics", "prompt": "Could you be close friends with someone whose political views are very different from yours?", "options": [{"key": "A", "text": "Yes, easily"}, {"key": "B", "text": "Yes, if we avoid the topic"}, {"key": "C", "text": "Probably not"}, {"key": "D", "text": "No"}], "status": "approved", "has_answers": true}, {"scenario_id": "HO1", "kind": "heldout", "title": "Starting a friendship", "prompt": "You met someone through the app and had a good first coffee. A week has passed and neither of you has messaged. What do you do?", "options": [{"key": "A", "text": "Message them with a specific plan for next time"}, {"key": "B", "text": "Send a casual check-in without a plan"}, {"key": "C", "text": "Wait for them to reach out first"}, {"key": "D", "text": "Let it go and move on"}], "status": "draft", "has_answers": false}, {"scenario_id": "HO2", "kind": "heldout", "title": "Scheduling disagreement", "prompt": "You and a new friend are trying to set up a second meetup. They keep suggesting weekday evenings across town; you would rather meet on a weekend near you. What do you do?", "options": [{"key": "A", "text": "Suggest a compromise, like alternating locations"}, {"key": "B", "text": "Go along with their plan"}, {"key": "C", "text": "Hold firm on your preference"}, {"key": "D", "text": "Suggest waiting until your schedules line up better"}], "status": "draft", "has_answers": false}, {"scenario_id": "HO3", "kind": "heldout", "title": "Respecting a boundary", "prompt": "A newer friend keeps bringing up a topic you have told them you'd rather not discuss. It happens again today. What do you do?", "options": [{"key": "A", "text": "Kindly restate the boundary and change the subject"}, {"key": "B", "text": "Answer anyway to avoid awkwardness"}, {"key": "C", "text": "Quietly pull back from the friendship"}, {"key": "D", "text": "Tell them firmly that the topic is off limits"}], "status": "draft", "has_answers": false}], "heldout": [{"profile_id": "P1", "scenario_id": "E3", "choice": "B", "said": "I see it differently, but I am interested in how you came to that view. What makes you feel that way?"}, {"profile_id": "P1", "scenario_id": "F2", "choice": "A", "said": ""}, {"profile_id": "P1", "scenario_id": "C2", "choice": "B", "said": ""}, {"profile_id": "P2", "scenario_id": "E3", "choice": "B", "said": "I see it pretty differently, but I'm curious what led you to that view?"}, {"profile_id": "P2", "scenario_id": "F2", "choice": "B", "said": ""}, {"profile_id": "P2", "scenario_id": "C2", "choice": "B", "said": ""}, {"profile_id": "P3", "scenario_id": "E3", "choice": "B", "said": "That is interesting. I see it differently, but I would like to understand what led you to that view."}, {"profile_id": "P3", "scenario_id": "F2", "choice": "A", "said": ""}, {"profile_id": "P3", "scenario_id": "C2", "choice": "B", "said": ""}, {"profile_id": "P4", "scenario_id": "E3", "choice": "B", "said": "I see it pretty differently, but I’m curious what makes you feel that way?"}, {"profile_id": "P4", "scenario_id": "F2", "choice": "A", "said": ""}, {"profile_id": "P4", "scenario_id": "C2", "choice": "C", "said": ""}, {"profile_id": "P5", "scenario_id": "E3", "choice": "B", "said": "That’s an interesting perspective. What led you to see it that way? I may look at it differently, but I’d like to understand your reasoning."}, {"profile_id": "P5", "scenario_id": "F2", "choice": "B", "said": ""}, {"profile_id": "P5", "scenario_id": "C2", "choice": "A", "said": ""}, {"profile_id": "P6", "scenario_id": "E3", "choice": "C", "said": "I see we have different opinions on that. Anyway, how has your week been?"}, {"profile_id": "P6", "scenario_id": "F2", "choice": "B", "said": ""}, {"profile_id": "P6", "scenario_id": "C2", "choice": "B", "said": ""}], "runs": []};</script>
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  add(n, ...kids);
+  return n;
+};
+function add(n, ...kids) { for (const k of kids) if (k != null) n.append(k); return n; }
+const CONDS = {
+  generic: "No profile: a typical adult",
+  questionnaire: "Questionnaire answers only",
+  full: "Questionnaire, own-words examples, boundaries, demographics",
+};
+const state = { profiles: [], scenarios: [], status: null, pid: null };
+
+const S = window.VEIL_STATIC || null;  // set in exported snapshots: no server, read-only
+
+function staticApi(path, opts) {
+  const u = new URL(path, "http://x");
+  const q = Object.fromEntries(u.searchParams);
+  switch (u.pathname) {
+    case "/api/status": return S.status;
+    case "/api/profiles": return S.profiles;
+    case "/api/scenarios": return S.scenarios;
+    case "/api/runs": return S.runs;
+    case "/api/heldout":
+      return S.heldout.find((a) => a.profile_id === q.profile_id && a.scenario_id === q.scenario_id) || null;
+    case "/api/run": {
+      const b = JSON.parse(opts.body);
+      return b.conditions.map((c) => S.runs.find((r) => r.profile_id === b.profile_id && r.scenario_id === b.scenario_id && r.condition === c)
+        || { condition: c, output: null, missing: true, provider: "", model: "", usage: {}, latency_s: 0, prompt_version: "" });
+    }
+  }
+  throw new Error("not available in the shared snapshot");
+}
+
+async function api(path, opts) {
+  if (S) return staticApi(path, opts);
+  const r = await fetch(path, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function renderProfiles() {
+  const box = $("#plist"); box.replaceChildren();
+  for (const p of state.profiles) {
+    const b = el("button", { class: "pcard" + (p.profile_id === state.pid ? " on" : "") },
+      el("b", { text: `${p.profile_id} · ${p.segment}` }),
+      el("span", { text: `${p.age_band} · ${p.source || ""}` }));
+    b.onclick = () => { state.pid = p.profile_id; renderProfiles(); renderProfile(); clearResults(); };
+    box.append(b);
+  }
+}
+
+function renderProfile() {
+  const p = state.profiles.find((x) => x.profile_id === state.pid);
+  const box = $("#pinfo"); box.replaceChildren();
+  if (!p) return;
+  const Q = state.status.questions;
+  const facts = el("div", { class: "facts" });
+  for (const [k, v] of Object.entries(p.answers)) {
+    facts.append(el("div", { class: "fact" },
+      el("div", { class: "q", text: Q[k] || k }),
+      el("div", { text: Array.isArray(v) ? v.join(", ") : v })));
+  }
+  for (const f of p.extra_facts) {
+    const [label, ...rest] = f.value.split(": ");
+    facts.append(el("div", { class: "fact" }, el("div", { class: "q", text: label }), el("div", { text: rest.join(": ") })));
+  }
+  const ex = el("div", { class: "examples" });
+  for (const e of p.examples) {
+    const s = state.scenarios.find((x) => x.scenario_id === e.scenario_id);
+    const opt = s ? s.options.find((o) => o.key === e.choice) : null;
+    ex.append(el("div", { class: "example" },
+      el("div", { class: "muted", text: s ? s.prompt : e.scenario_id }),
+      el("div", { text: `Chose ${e.choice}${opt ? ": " + opt.text : ""}` }),
+      el("div", { class: "says", text: `“${e.said}”` })));
+  }
+  box.append(
+    el("div", { class: "ptitle" }, el("h3", { text: `${p.profile_id} · ${p.display_name}` }), el("span", { class: "tag", text: p.segment })),
+    el("div", { class: "muted", text: p.summary + "  (This summary and the segment name are never shown to the twin.)" }),
+    el("details", {}, el("summary", { text: `Questionnaire answers and facts (${Object.keys(p.answers).length + p.extra_facts.length})` }), facts),
+    el("details", {}, el("summary", { text: `Onboarding examples in their own words (${p.examples.length})` }), ex),
+  );
+}
+
+function renderScenario() {
+  const s = state.scenarios.find((x) => x.scenario_id === $("#scenario").value);
+  $("#sc-text").textContent = s ? s.prompt : "";
+  $("#sc-note").textContent = s ? (s.kind === "heldout"
+    ? (s.has_answers ? "Held out: the twin's real answer is shown after the run" : "Draft scenario: no real answers yet")
+    : "Onboarding scenario: already in the full profile") : "";
+  const box = $("#sc-opts"); box.replaceChildren();
+  for (const o of s ? s.options : []) box.append(el("div", { class: "opt", "data-key": o.key }, el("b", { text: o.key }), o.text));
+}
+
+function clearResults() {
+  $("#results").replaceChildren(); $("#truth").classList.add("hidden"); $("#err").classList.add("hidden");
+  for (const o of document.querySelectorAll(".opt")) o.classList.remove("truth");
+}
+
+function renderProvider() {
+  if (S) {
+    $("#provider").classList.add("hidden"); $("#model").classList.add("hidden");
+    $("#run").textContent = "Show results"; $("#run").disabled = false;
+    $("#prov-note").textContent = S.runs.length
+      ? `Shared snapshot: shows saved Claude results (${S.runs.length} saved). Live runs happen in the local app.`
+      : "Shared snapshot: no Claude results saved yet, so this shows the twin's real answer only. Live runs happen in the local app.";
+    return;
+  }
+  const anth = $("#provider").value === "anthropic";
+  $("#model").classList.toggle("hidden", !anth);
+  $("#prov-note").textContent = anth
+    ? (state.status.anthropic_available ? "Real Claude calls: each run costs a few cents and is logged."
+       : "Claude is off: set ANTHROPIC_API_KEY in the terminal, then restart the viewer.")
+    : "The offline provider picks a repeatable placeholder answer without calling a model. It checks the plumbing, not the twin.";
+  $("#run").disabled = anth && !state.status.anthropic_available;
+}
+
+async function run() {
+  clearResults();
+  const conditions = [...document.querySelectorAll("label.chk input:checked")].map((i) => i.value);
+  const scenario_id = $("#scenario").value;
+  const btn = $("#run"); btn.disabled = true; btn.textContent = S ? "Loading…" : "Running…";
+  try {
+    const recs = await api("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile_id: state.pid, scenario_id, conditions, provider: $("#provider").value, model: $("#model").value }) });
+    const truth = await api(`/api/heldout?profile_id=${encodeURIComponent(state.pid)}&scenario_id=${encodeURIComponent(scenario_id)}`);
+    const s = state.scenarios.find((x) => x.scenario_id === scenario_id);
+    if (truth) {
+      const opt = s.options.find((o) => o.key === truth.choice);
+      const tb = el("div", { class: "truthbox" },
+        el("h2", { text: "The twin's real answer (held out)" }),
+        el("div", { text: `${truth.choice}: ${opt ? opt.text : ""}` }),
+        truth.said ? el("div", { class: "says", text: `“${truth.said}”` }) : null);
+      $("#truth").replaceChildren(tb); $("#truth").classList.remove("hidden");
+      document.querySelector(`.opt[data-key="${truth.choice}"]`)?.classList.add("truth");
+    }
+    for (const r of recs) $("#results").append(card(r, s, truth));
+    loadLog();
+  } catch (e) {
+    $("#err").textContent = e.message; $("#err").classList.remove("hidden");
+  } finally {
+    btn.textContent = S ? "Show results" : "Run twin"; renderProvider(); if (!$("#run").disabled) btn.disabled = false;
+  }
+}
+
+function list(title, items) {
+  if (!items || !items.length) return null;
+  return el("div", { class: "mini" }, el("h4", { text: title }), el("ul", {}, ...items.map((t) => el("li", { text: t }))));
+}
+
+function card(r, s, truth) {
+  const o = r.output;
+  const verdict = truth && o ? (o.choice === truth.choice ? "match" : "miss") : "";
+  const c = el("div", { class: `panel res ${verdict}` });
+  add(c, el("div", { class: "head" },
+    el("div", {}, el("div", { class: "cond", text: r.condition }), el("div", { class: "cdesc", text: CONDS[r.condition] })),
+    verdict ? el("span", { class: "verdict " + (verdict === "match" ? "ok" : "no"), text: verdict === "match" ? "✓ matches" : "✗ differs" }) : null));
+  if (r.missing) {
+    add(c, el("div", { class: "empty", text: "No saved Claude result for this profile, scenario and condition yet." }));
+    return c;
+  }
+  if (!o) {
+    add(c, el("div", { class: "err", text: `Failed: ${r.error} (${r.stop_reason || "no stop reason"})` }));
+  } else {
+    const opt = s.options.find((x) => x.key === o.choice);
+    add(c, 
+      el("div", { class: "choice" }, el("div", { class: "letter", text: o.choice }), el("div", { text: opt ? opt.text : "" })),
+      el("div", { class: "says", text: `“${o.what_i_would_say}”` }),
+      el("div", {}, el("span", { class: `badge b-${o.confidence}`, text: `${o.confidence} confidence` })),
+      list("Profile facts used", o.profile_facts_used),
+      list("Assumptions", o.assumptions));
+  }
+  const u = r.usage || {};
+  add(c, el("div", { class: "meta", text: `${r.provider} · ${r.model} · ${r.latency_s}s · ${u.input_tokens ?? 0} in / ${u.output_tokens ?? 0} out tokens · prompt ${r.prompt_version}` }));
+  return c;
+}
+
+async function loadLog() {
+  const rows = await api("/api/runs");
+  const box = $("#log"); box.replaceChildren();
+  if (!rows.length) { box.append(el("div", { class: "empty", text: "No runs yet." })); return; }
+  const t = el("table", {}, el("tr", {}, ...["Time (UTC)", "Profile", "Scenario", "Condition", "Model", "Choice", "Says", "Latency"].map((h) => el("th", { text: h }))));
+  for (const r of rows) t.append(el("tr", {},
+    el("td", { text: r.timestamp_utc.replace("T", " ").replace("+00:00", "") }), el("td", { text: r.profile_id || "-" }),
+    el("td", { text: r.scenario_id }), el("td", { text: r.condition }), el("td", { text: `${r.provider}:${r.model}` }),
+    el("td", { text: r.output ? r.output.choice : "failed" }), el("td", { text: r.output ? r.output.what_i_would_say : r.error }),
+    el("td", { text: `${r.latency_s}s` })));
+  box.append(t);
+}
+
+function tab(which) {
+  $("#tab-run").classList.toggle("on", which === "run"); $("#tab-log").classList.toggle("on", which === "log");
+  $("#view-run").classList.toggle("hidden", which !== "run"); $("#view-log").classList.toggle("hidden", which !== "log");
+  if (which === "log") loadLog();
+}
+
+async function init() {
+  [state.status, state.profiles, state.scenarios] = await Promise.all([api("/api/status"), api("/api/profiles"), api("/api/scenarios")]);
+  state.pid = state.profiles[0]?.profile_id;
+  if (S) $("#sub").textContent = `Shared snapshot · exported ${S.exported} · digital twins, not real people`;
+  for (const m of state.status.models) $("#model").append(el("option", { value: m, text: m }));
+  $("#model").value = state.status.default_model;
+  const groups = { heldout: el("optgroup", { label: "Held out (scored)" }), onboarding: el("optgroup", { label: "Onboarding (in the profile)" }) };
+  for (const s of state.scenarios) groups[s.kind].append(el("option", { value: s.scenario_id, text: `${s.scenario_id} · ${s.title}${s.status === "draft" ? " (draft)" : ""}` }));
+  $("#scenario").append(groups.heldout, groups.onboarding);
+  $("#scenario").onchange = () => { renderScenario(); clearResults(); };
+  $("#provider").onchange = renderProvider;
+  $("#run").onclick = run;
+  $("#tab-run").onclick = () => tab("run"); $("#tab-log").onclick = () => tab("log");
+  renderProfiles(); renderProfile(); renderScenario(); renderProvider();
+}
+init().catch((e) => { document.body.prepend(el("div", { class: "err", text: "Could not load data: " + e.message })); });
+</script>
+</body>
+</html>
