@@ -468,12 +468,19 @@ function saveMe() {
   try { localStorage.setItem(STORE, JSON.stringify(me)); } catch { /* storage may be off */ }
 }
 
+// Words for every point of the 1-5 scales (the questionnaire labels only the ends).
+const SCALE_WORDS = {
+  C1: { 1: "It never comes up", 2: "Rarely comes up", 3: "Matters somewhat", 4: "Matters a lot", 5: "Sharing core views is essential" },
+  C3: { 1: "Not at all", 2: "A little", 3: "Somewhat", 4: "Quite a bit", 5: "Very much" },
+};
+const withScale = (qid, o) => (SCALE_WORDS[qid] && SCALE_WORDS[qid][o.id] ? { ...o, label: `${o.id} – ${SCALE_WORDS[qid][o.id]}` } : o);
+
 const choiceQs = () => state.community.questions.filter((q) => q.response && q.response.type === "choice");
 const qText = (q) => q.content.map((c) => c.text).join(" ");
 const optLabel = (qid, oid) => {
   const q = state.community.questions.find((x) => x.id === qid);
   const o = q && q.response.options ? q.response.options.find((x) => x.id === oid) : null;
-  return o ? o.label : oid;
+  return o ? withScale(qid, o).label : oid;
 };
 
 function pills(options, selected, multi, onPick) {
@@ -510,7 +517,7 @@ function renderForm() {
     if (r.type === "choice") {
       const multi = r.mode === "multiple";
       const max = r.max_selected || 99;
-      box.append(pills(r.options, me.answers[q.id], multi, (v) => {
+      box.append(pills(r.options.map((o) => withScale(q.id, o)), me.answers[q.id], multi, (v) => {
         if (multi) {
           let cur = [...(me.answers[q.id] || [])];
           if (cur.includes(v)) cur = cur.filter((x) => x !== v);
