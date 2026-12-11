@@ -604,6 +604,7 @@ function sbError(data, r) {
   if (code === "email_not_confirmed" || /email not confirmed/i.test(raw)) return "confirm your email first: open the link we sent you, then sign in";
   if (code === "user_already_exists" || /already registered/i.test(raw)) return "an account with that email already exists; sign in instead";
   if (code === "over_email_send_rate_limit" || r.status === 429) return "too many attempts; wait a minute and try again";
+  if (code === "signup_disabled" || /signups not allowed/i.test(raw)) return "new sign-ups are closed while Veil is a prototype";
   if (code === "weak_password") return "choose a longer, harder-to-guess password";
   return raw.charAt(0).toLowerCase() + raw.slice(1);
 }
@@ -639,7 +640,12 @@ const supaBackend = {
     const u = this.session && this.session.user;
     return u ? { id: u.id, email: u.email, name: (u.user_metadata && u.user_metadata.name) || u.email } : null;
   },
+  signupOpen: true,
   async me() {
+    try {  // Sign-ups can be closed in Supabase; then the page offers sign-in only.
+      const st = await fetch(SUPABASE.url + "/auth/v1/settings", { headers: { apikey: SUPABASE.key } });
+      if (st.ok) this.signupOpen = !(await st.json()).disable_signup;
+    } catch { /* keep the default */ }
     // Coming back from the confirmation email: the tokens arrive in the address after "#".
     const h = new URLSearchParams(location.hash.slice(1));
     if (h.get("access_token")) {
@@ -693,7 +699,7 @@ function renderAcct() {
   if (!auth.user) {
     const a = el("button", { class: "btn", text: "Sign in" }); a.onclick = () => openAuth("signin");
     const b = el("button", { class: "btn primary", text: "Create account" }); b.onclick = () => openAuth("signup");
-    box.replaceChildren(a, b);
+    box.replaceChildren(a, ...(backend.signupOpen === false ? [] : [b]));
   } else {
     const out = el("button", { class: "btn", text: "Sign out" }); out.onclick = signOut;
     const del = el("button", { class: "btn", text: "Delete account", title: "Delete your account and saved answers" }); del.onclick = () => openAuth("delete");
@@ -702,18 +708,20 @@ function renderAcct() {
   const intro = state.community.questions.find((q) => q.id === "intro");
   $("#intro-text").textContent = (intro ? qText(intro) : "") + (auth.user
     ? ` Your answers are saved to your account, ${backend.where}.`
-    : auth.enabled ? " Your answers stay in this browser. Sign in to save them to an account." : " Your answers stay in this browser.");
+    : auth.enabled ? " Your answers stay in this browser. Sign in to save them to an account." : " Your answers stay in this browser.")
+    + (S ? " This is a demo of a prototype built on synthetic digital twins: please don't enter real personal information." : "");
 }
 
 const AUTH_TEXT = {
   signin: { title: "Sign in", sub: "Welcome back.", go: "Sign in", sw: ["New here?", "Create an account", "signup"] },
+  closed: { title: "Sign in", sub: "Welcome back. New sign-ups are closed while Veil is a prototype.", go: "Sign in", sw: null },
   signup: { title: "Create an account", sub: "", go: "Create account", sw: ["Have an account?", "Sign in", "signin"] },
   delete: { title: "Delete your account", sub: "This deletes your account and your saved answers. It cannot be undone. Enter your password to confirm.", go: "Delete my account", sw: null },
 };
 
 function openAuth(mode) {
   auth.mode = mode;
-  const t = AUTH_TEXT[mode];
+  const t = AUTH_TEXT[mode === "signin" && backend.signupOpen === false ? "closed" : mode];
   $("#auth-title").textContent = t.title;
   $("#auth-sub").textContent = mode === "signup"
     ? `Your answers are kept ${backend.where}. Use at least 8 characters for the password.` : t.sub;
